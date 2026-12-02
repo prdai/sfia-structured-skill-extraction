@@ -6,6 +6,7 @@ The template lives in ``assets/icac-2026-template.pptx``. Figures are built by
 
 from __future__ import annotations
 
+import copy
 import shutil
 import subprocess
 from pathlib import Path
@@ -69,11 +70,68 @@ def cite(slide, text: str) -> None:
         run.font.bold = True
 
 
+def duplicate(deck, index: int):
+    source = deck.slides[index]
+    clone = deck.slides.add_slide(source.slide_layout)
+    for shape in list(clone.shapes):
+        drop(shape)
+    rids = {}
+    for rid, rel in source.part.rels.items():
+        if "image" in rel.reltype:
+            rids[rid] = clone.part.relate_to(rel.target_part, rel.reltype)
+    for shape in source.shapes:
+        element = copy.deepcopy(shape._element)
+        for node in element.iter():
+            for key, value in list(node.attrib.items()):
+                if key.endswith("}embed") and value in rids:
+                    node.set(key, rids[value])
+        clone.shapes._spTree.append(element)
+    return clone
+
+
+def write(frame, parts: list[tuple[str, str]], size: float, space: int) -> None:
+    """Write paragraphs made of (bold lead, rest) pairs."""
+    frame.clear()
+    for index, (lead, rest) in enumerate(parts):
+        paragraph = frame.paragraphs[0] if index == 0 else frame.add_paragraph()
+        paragraph.space_after = Pt(space)
+        for text, bold, color in ((lead, True, NAVY), (rest, False, BODY)):
+            if not text:
+                continue
+            run = paragraph.add_run()
+            run.text = text
+            run.font.size = Pt(size)
+            run.font.name = "Times New Roman"
+            run.font.bold = bold
+            run.font.color.rgb = color
+
+
+def stat(slide, x: float, y: float, figure: str, label: str) -> None:
+    box = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(2.25), Inches(1.3))
+    frame = box.text_frame
+    frame.word_wrap = True
+    frame.clear()
+    number = frame.paragraphs[0]
+    run = number.add_run()
+    run.text = figure
+    run.font.size = Pt(30)
+    run.font.bold = True
+    run.font.name = "Times New Roman"
+    run.font.color.rgb = RGBColor(0x94, 0x6F, 0x2E)
+    caption = frame.add_paragraph()
+    run = caption.add_run()
+    run.text = label
+    run.font.size = Pt(13)
+    run.font.name = "Times New Roman"
+    run.font.color.rgb = BODY
+
+
 def build() -> Path:
     FIGURES.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
     shutil.copy(TEMPLATE, DECK)
     deck = Presentation(DECK)
+    architecture = duplicate(deck, 3)
 
     title = deck.slides[0]
     for shape in title.shapes:
@@ -103,25 +161,22 @@ def build() -> Path:
 
     context = deck.slides[1]
     drop(next(s for s in context.shapes if s.name == "Content placeholder"))
-    box = context.shapes.add_textbox(Inches(0.85), Inches(1.55), Inches(5.2), Inches(4.0))
+    box = context.shapes.add_textbox(Inches(0.85), Inches(1.45), Inches(6.9), Inches(4.3))
     box.text_frame.word_wrap = True
-    frame = box.text_frame
-    for index, line in enumerate(
-        (
-            "Tools emit inconsistent tags, often with no level.",
-            "SFIA defines 147 skills at seven levels, from autonomy to influence.",
-            "Purpose: a consistent skill and level matcher for ATS.",
-            "We compare five matchers on 30 expert-mapped roles.",
-        )
-    ):
-        paragraph = frame.paragraphs[0] if index == 0 else frame.add_paragraph()
-        paragraph.text = line
-        paragraph.space_after = Pt(14)
-        for run in paragraph.runs:
-            run.font.size = Pt(19)
-            run.font.name = "Times New Roman"
-            run.font.color.rgb = BODY
-    add_pic(context, FIGURES / "flat-tags.png", 6.25, 2.0, 6.65)
+    write(
+        box.text_frame,
+        [
+            ("Hiring is automated. ", "ATS and AI screeners now read most CVs and job ads before a person does."),
+            ("The problem. ", "Each tool tags skills its own way (Python, Py, Python3), often with no level, so profiles cannot be compared."),
+            ("A shared standard. ", "SFIA, the Skills Framework for the Information Age, defines 147 skills at seven responsibility levels."),
+            ("Purpose. ", "One consistent SFIA skill and level matcher that any ATS can plug in; we compare five on 30 expert-mapped roles."),
+        ],
+        20,
+        12,
+    )
+    add_pic(context, FIGURES / "flat-tags.png", 8.0, 1.45, 4.6)
+    stat(context, 8.05, 3.75, "97.8%", "of Fortune 500 firms screen with an ATS [9]")
+    stat(context, 10.45, 3.75, "43%", "of organisations use AI in HR, up from 26% in 2024 [10]")
     cite(context, "[1]")
 
     novelty = deck.slides[2]
@@ -154,17 +209,20 @@ def build() -> Path:
     add_pic(results_cont, fig_level(), 1.3, 1.6, 10.8)
 
     conclusion = deck.slides[6]
-    set_text(
-        next(s for s in conclusion.shapes if s.name == "Content placeholder"),
+    conclusion_body = next(s for s in conclusion.shapes if s.name == "Content placeholder")
+    conclusion_body.width = Inches(8.7)
+    write(
+        conclusion_body.text_frame,
         [
-            "Make the level a direct prediction, not a by-product of similarity.",
-            "Dense retrieval wins skill F1 but is the worst level predictor.",
-            "More agents add cost without accuracy.",
-            "SFIA 7 gold labels cap measured recall at 0.69.",
-            "Corpus, code and explorer are released.",
+            ("Skills: ", "dense retrieval finds skills best (F1 0.23)."),
+            ("Levels: ", "the same method guesses levels worst (18% exact). The agentic matcher gets 53%."),
+            ("Takeaway: ", "predict the level directly, not from text similarity."),
+            ("Agents: ", "a second agent doubles cost (167 s to 327 s per role) with no F1 gain."),
+            ("Ceiling: ", "gold roles use SFIA 7 names, so even a perfect SFIA 9 match tops out at 0.69 recall."),
+            ("Open: ", "corpus, code and explorer are on GitHub."),
         ],
-        20,
-        space=10,
+        19,
+        9,
     )
     cite(conclusion, "[1, 2]")
     qr_path = FIGURES / "qr-github.png"
@@ -182,8 +240,11 @@ def build() -> Path:
         run.font.bold = True
 
     references = deck.slides[7]
+    references_body = next(s for s in references.shapes if s.name == "Content placeholder")
+    references_body.top = Inches(1.4)
+    references_body.height = Inches(4.7)
     set_text(
-        next(s for s in references.shapes if s.name == "Content placeholder"),
+        references_body,
         [
             "[1] SFIA Foundation. (2024). Skills Framework for the Information Age (SFIA 9). https://sfia-online.org/en/sfia-9",
             "[2] European Commission. (2024). European Skills, Competences, Qualifications and Occupations (ESCO). https://esco.ec.europa.eu",
@@ -193,24 +254,26 @@ def build() -> Path:
             "[6] Qwen Team. (2025). Qwen3 Embedding: Advancing text embedding and reranking through foundation models (arXiv:2506.05176). arXiv. https://arxiv.org/abs/2506.05176",
             "[7] Grattafiori, A., et al. (2024). The Llama 3 herd of models (arXiv:2407.21783). arXiv. https://arxiv.org/abs/2407.21783",
             "[8] CrewAI. (2025). CrewAI documentation. https://docs.crewai.com",
+            "[9] Jobscan. (2025). Fortune 500 use applicant tracking systems. https://www.jobscan.co/blog/fortune-500-use-applicant-tracking-systems/",
+            "[10] SHRM. (2025). 2025 talent trends: AI in HR. https://www.shrm.org/topics-tools/research/2025-talent-trends/ai-in-hr",
         ],
-        12.5,
-        space=4,
+        15,
+        space=3,
     )
 
-    architecture = deck.slides.add_slide(deck.slide_layouts[5])
-    architecture.shapes.add_picture(
-        str(FIGURES / "architecture-slide.png"),
-        0,
-        0,
-        width=deck.slide_width,
-        height=deck.slide_height,
-    )
+    for shape in list(architecture.shapes):
+        if shape.name == "Slide title":
+            set_text(shape, ["Architecture and stack"], 32, NAVY)
+            for run in shape.text_frame.paragraphs[0].runs:
+                run.font.bold = True
+        elif shape.name == "Content placeholder":
+            drop(shape)
+    add_pic(architecture, FIGURES / "architecture-stack.png", 1.55, 1.4, 10.2)
     slide_ids = deck.slides._sldIdLst
     architecture_id = list(slide_ids)[-1]
     slide_ids.remove(architecture_id)
     slide_ids.insert(4, architecture_id)
-    for index in range(5, 9):
+    for index in range(4, 9):
         for shape in deck.slides[index].shapes:
             if shape.name == "Slide number":
                 frame = shape.text_frame
