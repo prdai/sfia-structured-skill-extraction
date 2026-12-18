@@ -1,3 +1,4 @@
+\RequirePackage[T1]{fontenc}
 \documentclass[conference,a4paper]{IEEEtran}
 \IEEEoverridecommandlockouts
 %Template version as of 6/27/2024
@@ -10,6 +11,7 @@
 \usepackage{tabularx}
 \usepackage{booktabs}
 \usepackage{url}
+\PassOptionsToPackage{draft}{hyperref}
 \usepackage{orcidlink}
 
 \renewcommand{\IEEEkeywordsname}{Keywords}
@@ -43,12 +45,12 @@ Automated skill extraction underpins workforce planning, yet most systems repres
 \end{abstract}
 
 \begin{IEEEkeywords}
-skill extraction, SFIA, retrieval-augmented generation, agentic retrieval, large language models
+agentic retrieval, large language models, retrieval-augmented generation, SFIA, skill extraction
 \end{IEEEkeywords}
 
 \section{Introduction}\label{sec:introduction}
 
-Workforce planning entails having the right people, with the right skills, at the right time and cost \cite{santos2009workforce}. In the IT industry this has grown increasingly complex as technology evolves and roles diversify, so effective planning depends on an accurate, structured understanding of employee skills to support recruitment, allocation, and development decisions.
+Workforce planning entails having the right people, with the right skills, at the right time and cost~\cite{santos2009workforce}. In the IT industry this has grown increasingly complex as technology evolves and roles diversify, so effective planning depends on an accurate, structured understanding of employee skills to support recruitment, allocation, and development decisions.
 
 Hiring and workforce-development data is overwhelmingly free text, so any system that reasons about skills must extract them, normalize them to a shared vocabulary, and compare them across people, roles, and courses. Survey work treats skill extraction as a core NLP task and identifies inconsistent terminology as a persistent obstacle~\cite{senger2024survey}, while supervised approaches such as SkillSpan~\cite{zhang2022skillspan} require annotated data whose value decays as terminology drifts. Large language models (LLMs) change the character of the extraction step, decomposing conjoined and implicit skill mentions in ways strict span metrics penalize~\cite{nguyen2024rethinking}. A label such as ``cloud architecture'', however, says nothing about \emph{level}: whether the person follows instructions, works autonomously, leads delivery, or sets strategy. Systems that represent skills as unnormalized text, including embedding-based applicant-tracking approaches~\cite{resume2vec2025}, do not model this depth dimension at all.
 
@@ -58,7 +60,7 @@ This paper makes four contributions:
 \begin{itemize}
 \item We formalize free-text-to-SFIA matching as structured prediction, returning (skill, level) pairs from the closed SFIA vocabulary, grounded in the 30 expert-mapped European ICT role profiles of CWA 16458:2018, and release all matchers, the corpus pipeline, and the evaluation harness\footnote{\url{https://github.com/prdai/sfia-structured-skill-extraction}}.
 \item We describe a fully automated agentic pipeline that turns the public SFIA~9 documentation into a validated 669-record retrieval corpus, with zero out-of-range generations and a residual error of 0.45\% that is dropped.
-\item We compare five strategies (BM25, dense retrieval with LLM reranking, zero-shot schema-constrained LLM, single-agent agentic RAG, and a retriever--matcher--verifier crew) on a single corpus and harness, with model sweeps for the three generative strategies.
+\item We compare five strategies (BM25, dense retrieval with LLM reranking, zero-shot schema-constrained LLM, single-agent agentic retrieval-augmented generation (RAG), and a retriever--matcher--verifier crew) on a single corpus and harness, with model sweeps for the three generative strategies.
 \item We report a negative result: the crew doubles the single agent's latency without improving F1 and with worse level fidelity, evidence that multi-agent decomposition is not automatically beneficial for closed-taxonomy matching.
 \end{itemize}
 
@@ -70,7 +72,7 @@ Section~\ref{sec:related} reviews prior work, Section~\ref{sec:methodology} desc
 Computational job-market analysis treats skill extraction and classification as established NLP tasks~\cite{senger2024survey}. SkillSpan provides annotated spans for supervised extraction~\cite{zhang2022skillspan}, and LLMs trail supervised extractors on strict span metrics while handling conjoined mentions differently~\cite{nguyen2024rethinking}. For normalization, SkiLLMo maps skills onto ESCO with transformers~\cite{skillmo2025}, and Clavi\'e and Souli\'e match free text to ESCO zero-shot with retrieval-shortlisted LLM prompting~\cite{clavie2023esco}. The latter is the closest precedent to our zero-shot and RAG matchers, but it operates over a taxonomy without responsibility levels. Taxonomy-guided occupation classification~\cite{achananuparp2026taxonomy} is the nearest structured-label analogue. None of these target SFIA, and none predict a level alongside the skill.
 
 \subsection{Retrieval-Augmented Generation}
-RAG grounds LLM generation in retrieved evidence~\cite{lewis2020rag}, including with frozen models at inference time~\cite{ram2023incontext}; Gao et al.\ survey the design space~\cite{gao2023ragsurvey}. In the retrieval layer, dense retrieval~\cite{karpukhin2020dpr} and sparse lexical scoring with BM25~\cite{robertson2009bm25} capture complementary signals and err on different inputs~\cite{luan2021sparse,thakur2021beir,chen2022spar}, and hybrid combinations improve RAG accuracy~\cite{sawarkar2024blended}. We therefore expose a dense and a sparse retriever to our agents as separate tools, letting the agent decide how to combine evidence rather than applying a fixed rank-fusion step such as RRF~\cite{cormack2009rrf}.
+RAG grounds LLM generation in retrieved evidence~\cite{lewis2020rag}, including with frozen models at inference time~\cite{ram2023incontext}; Gao et al.\ survey the design space~\cite{gao2023ragsurvey}. In the retrieval layer, dense retrieval~\cite{karpukhin2020dpr} and sparse lexical scoring with BM25~\cite{robertson2009bm25} capture complementary signals and err on different inputs~\cite{luan2021sparse,thakur2021beir,chen2022spar}, and hybrid combinations improve RAG accuracy~\cite{sawarkar2024blended}. We therefore expose a dense and a sparse retriever to our agents as separate tools, letting the agent decide how to combine evidence rather than applying a fixed rank-fusion step such as reciprocal rank fusion (RRF)~\cite{cormack2009rrf}.
 
 \subsection{Agentic and Multi-Agent Systems}
 Agentic RAG couples retrieval with iterative reasoning and tool use~\cite{singh2025agenticrag}, building on ReAct-style interleaving~\cite{yao2023react} and self-reflective retrieval~\cite{asai2024selfrag}. Role-play prompting improves zero-shot reasoning~\cite{kong2024roleplay}, which motivates the role/goal/backstory structure of CrewAI~\cite{moura2023crewai}. Multi-agent systems decompose work across role-specialized agents~\cite{wu2024autogen,hong2024metagpt,qian2024chatdev}; multi-agent debate improves the factuality of generated output~\cite{du2024debate} and multi-agent judging improves evaluation quality~\cite{chan2024chateval}, both of which motivate the verifier agents in our pipeline and matcher. Multi-agent resume screening exists~\cite{screening2025multiagent}, but its agents exchange ad-hoc structured components rather than labels from a closed competency taxonomy; we find no prior multi-agent work over one.
@@ -153,7 +155,7 @@ Zero-shot LLM & 0.436 & 0.117 & 0.176 & 0.74 & 0.368 & \textbf{0.895} & 0.23\tex
 Agentic RAG & 0.361 & 0.172 & 0.213 & \textbf{0.68} & \textbf{0.526} & 0.816 & 167.1\\
 Multi-agent crew & 0.398 & 0.218 & 0.212 & 1.16 & 0.319 & 0.717 & 327.1\\
 \bottomrule
-\multicolumn{8}{p{0.95\linewidth}}{\footnotesize Macro-averages over the 30 roles; F1 is the mean of per-role F1, not the harmonic mean of the P and R columns. MAE/Exact/W1 = level MAE, exact and within-one level accuracy on correctly named skills; s/rec = mean wall-clock seconds per record. \textsuperscript{a}From the sweep run; the final run repeated identical temperature-0 prompts and was largely served from the gateway response cache (0.05 s/record).}\\
+\multicolumn{8}{p{0.95\linewidth}}{\footnotesize Macro-averages over the 30 roles; P/R = precision/recall; F1 is the mean of per-role F1, not the harmonic mean of P and R. MAE/Exact/W1 = level MAE, exact and within-one level accuracy on correctly named skills; s/rec = mean wall-clock seconds per record. \textsuperscript{a}From the sweep run; the final run repeated identical temperature-0 prompts and was largely served from the gateway response cache (0.05 s/record).}\\
 \end{tabularx}
 \end{table}
 
@@ -173,7 +175,7 @@ Table~\ref{tab:main-results} reports each strategy's best swept configuration; t
 \setlength{\tabcolsep}{3.5pt}
 \begin{tabularx}{\linewidth}{Xrrrr}
 \toprule
-\textbf{Model} & \textbf{F1} & \textbf{Lvl exact} & \textbf{Lvl MAE} & \textbf{failed}\\
+\textbf{Model} & \textbf{F1} & \textbf{Lvl exact} & \textbf{Lvl MAE} & \textbf{Failed}\\
 \midrule
 Gemma-4-26B-A4B & \textbf{0.176} & 0.368 & 0.74 & 0\\
 Nemotron-3-120B-A12B & 0.174 & 0.438 & 0.88 & 0\\
@@ -200,7 +202,7 @@ Table~\ref{tab:sweep-llm} gives the zero-shot sweep. Skill F1 and level accuracy
 \setlength{\tabcolsep}{3.5pt}
 \begin{tabularx}{\linewidth}{Xrrrrr}
 \toprule
-\textbf{Model} & \textbf{F1} & \textbf{Lvl exact} & \textbf{Lvl MAE} & \textbf{s/rec} & \textbf{failed}\\
+\textbf{Model} & \textbf{F1} & \textbf{Lvl exact} & \textbf{Lvl MAE} & \textbf{s/rec} & \textbf{Failed}\\
 \midrule
 GLM-4.7-Flash & \textbf{0.236} & 0.37 & 0.95 & 227 & 1\\
 Mistral-Small-3.1-24B & 0.224 & 0.25 & 0.95 & 14 & 1\\
@@ -224,7 +226,7 @@ Llama-4-Scout-17B\textsuperscript{a} & 0.000 & --- & --- & 4 & 0\\
 \setlength{\tabcolsep}{3.5pt}
 \begin{tabularx}{\linewidth}{Xrrrrr}
 \toprule
-\textbf{Model} & \textbf{F1} & \textbf{Lvl exact} & \textbf{Lvl MAE} & \textbf{s/rec} & \textbf{failed}\\
+\textbf{Model} & \textbf{F1} & \textbf{Lvl exact} & \textbf{Lvl MAE} & \textbf{s/rec} & \textbf{Failed}\\
 \midrule
 Kimi-K2.6 & \textbf{0.189} & 0.29 & 1.20 & 342 & 0\\
 Nemotron-3-120B-A12B & 0.172 & 0.32 & \textbf{0.87} & 401 & 3\\
