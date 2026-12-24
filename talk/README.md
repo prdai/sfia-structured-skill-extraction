@@ -10,7 +10,8 @@ minutes of Q&A. Slides are submitted as `ICAC2026_<PaperID>.pptx`.
 
 ## Files
 
-- `deck/ICAC2026_564.pptx` — final submitted deck
+- `deck/ICAC2026_564.pptx` — deck as presented, also on
+  [Google Slides](https://docs.google.com/presentation/d/1fzuI0UVKw96mOoGm0wMpKHZ4F9lHo6ci/edit?usp=sharing)
 - `deck/ICAC2026_564.pdf` — rendered deck
 - `assets/icac-2026-template.pptx` — official ICAC 2026 template
 - `assets/figures/` — figures and QR codes used in the slides
