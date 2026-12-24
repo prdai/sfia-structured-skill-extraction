@@ -4,7 +4,11 @@ Research code, data and evaluation for mapping free text, such as a job or cours
 
 **Accepted at IEEE ICAC 2026 and winner of the Overall Industry Best Paper Award.**
 
-[Paper](https://arxiv.org/abs/2609.35806) · [Slides](talk/deck/ICAC2026_564.pdf) · [Live demo](https://sfia.prdai.dev) · [Dataset](https://huggingface.co/datasets/Programmer-RD-AI/sfia-structured-skill-extraction) · [Getting started](docs/getting-started.md)
+[![Paper on arXiv](https://img.shields.io/badge/Paper-arXiv%3A2609.35806-B31B1B?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2609.35806)
+[![ICAC 2026 slides](https://img.shields.io/badge/Slides-ICAC%202026-946C2A)](talk/deck/ICAC2026_564.pdf)
+[![Live demo](https://img.shields.io/badge/Demo-sfia.prdai.dev-2464B4)](https://sfia.prdai.dev)
+[![Dataset on Hugging Face](https://img.shields.io/badge/Dataset-Hugging%20Face-FFD21E?logo=huggingface&logoColor=white)](https://huggingface.co/datasets/Programmer-RD-AI/sfia-structured-skill-extraction)
+[![Getting started guide](https://img.shields.io/badge/Docs-Getting%20started-162D50)](docs/getting-started.md)
 
 ![System architecture. Corpus pipeline: a crawler stores SFIA 9 pages, LLM agents extract records, and a range guard and verifier check them into a corpus of 669 records. Matching strategies: five matchers take a role summary and query a BM25 index, a Qdrant vector store, both or neither. Evaluation: a harness scores the predicted skill and level pairs against 30 expert-mapped ICT roles.](docs/assets/overview.png)
 
