@@ -6,7 +6,7 @@ Research code, data and evaluation for mapping free text, such as a job or cours
 
 [Paper](https://arxiv.org/abs/2609.35806) · [Slides](talk/deck/ICAC2026_564.pdf) · [Live demo](https://sfia.prdai.dev) · [Dataset](https://huggingface.co/datasets/Programmer-RD-AI/sfia-structured-skill-extraction) · [Getting started](docs/getting-started.md)
 
-![Architecture in three layers. Build the corpus: sfia-online.org is crawled, extracted by three LLM agents and checked into a corpus of 669 records. Match free text: five strategies use keyword search, vector search, both or neither. Score the matchers: an evaluation harness compares predicted skill and level pairs with 30 expert-mapped roles.](docs/assets/overview.png)
+![System architecture. Corpus pipeline: a crawler stores SFIA 9 pages, LLM agents extract records, and a range guard and verifier check them into a corpus of 669 records. Matching strategies: five matchers take a role summary and query a BM25 index, a Qdrant vector store, both or neither. Evaluation: a harness scores the predicted skill and level pairs against 30 expert-mapped ICT roles.](docs/assets/overview.png)
 
 ## The problem
 
