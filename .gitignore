@@ -5,3 +5,5 @@ node_modules/
 .wrangler/
 llm-matcher/models/
 .env
+paper/*.tar.gz
+paper/*.zip
