@@ -1,105 +1,50 @@
-# sfia-structured-skill-extraction
+# SFIA structured skill extraction
 
-**Demo:** <https://sfia.prdai.dev> · **Paper:** <https://arxiv.org/abs/2609.35806> · **Dataset:** <https://huggingface.co/datasets/Programmer-RD-AI/sfia-structured-skill-extraction>
+Research code, data and evaluation for mapping free text, such as a job or course description, to professional skills and the level of responsibility each one is practised at.
 
-Maps free-text job, course, and skill descriptions to SFIA skills and
-responsibility levels (1-7). Multiple matching strategies live side by side so
-they can be compared on the same dataset.
+**Accepted at IEEE ICAC 2026 and winner of the Overall Industry Best Paper Award.**
 
-**Live explorer:** <https://sfia.prdai.dev> — paste a role description to get
-SFIA 9 skills and levels, or browse the 147-skill catalogue. Source is in
-[`explorer/`](explorer/).
+[![Paper](docs/assets/buttons/paper.svg)](https://arxiv.org/abs/2609.35806)
+[![Live demo](docs/assets/buttons/live-demo.svg)](https://sfia.prdai.dev)
+[![Dataset](docs/assets/buttons/dataset.svg)](https://huggingface.co/datasets/Programmer-RD-AI/sfia-structured-skill-extraction)
 
-This repo is organized so someone can either:
+![System architecture. Corpus pipeline: a crawler stores SFIA 9 pages, LLM agents extract records, and a range guard and verifier check them into a corpus of 669 records. Matching strategies: five matchers take a role summary and query a BM25 index, a Qdrant vector store, both or neither. Evaluation: a harness scores the predicted skill and level pairs against 30 expert-mapped ICT roles.](docs/assets/overview.png)
 
-1. **Replicate matcher results quickly** using the checked-in datasets, or
-2. **Rebuild the pipeline end-to-end** from a fresh SFIA crawl.
+## The problem
 
-## Layout
+Most skill extraction tools produce flat labels. "Cloud architecture" says nothing about whether a person follows instructions, works independently or sets strategy, and that difference matters when hiring or planning a team.
 
-- `data/` — crawled SFIA pages, the SFIA 9 summary chart, and the extracted
-  skill-level corpus used by the matchers. Mirrored on Hugging Face:
-  <https://huggingface.co/datasets/Programmer-RD-AI/sfia-structured-skill-extraction>.
-- `crawler/` — Cloudflare Worker that crawls sfia-online.org (Browser
-  Rendering `/crawl` REST endpoint) and stores the raw dataset in R2.
-- `structured-extraction/` — extracts and verifies the skill-level corpus
-  from the raw crawl output.
-- `keyword-matcher/` — BM25 lexical-matching baseline.
-- `embedding-matcher/` — Qdrant retrieval with pointwise LLM reranking.
-- `llm-matcher/` — pure Workers AI LLM matching with constrained JSON output.
-- `agentic-rag-matcher/` — single-agent RAG over dense and BM25 retrieval.
-- `multi-agent-rag-matcher/` — retriever, matcher, and verifier RAG crew.
-- `explorer/` — public Astro + Cloudflare Worker demo (AI Search retrieval,
-  Workers AI, Turnstile, KV cache) behind <https://sfia.prdai.dev>.
-- `talk/` — code-generated ICAC 2026 slide deck (matplotlib + python-pptx).
-  See [`talk/README.md`](talk/README.md).
+The [Skills Framework for the Information Age](https://sfia-online.org/en/sfia-9) (SFIA) records it. SFIA 9 defines 147 professional skills across seven levels of responsibility. This project asks how accurately free text can be mapped to SFIA skills, which approaches get the level right, and whether AI agents do better than simpler methods.
 
-## Usage
+## The approach
 
-Each implementation dir is a uv-managed Python project (except `crawler/`,
-which is a Worker). The root `Makefile` orchestrates them:
+The work has three parts:
 
-```
-make help
-make vector-db
-make ingest
-make search TEXT="builds and tests python services"
-make llm-match TEXT="leads solution architecture for complex enterprise systems"
-```
+1. **Build the corpus.** An automated pipeline crawls the public SFIA 9 documentation, extracts the description of each skill at each level, and checks every record against its source. The result is an open corpus of 669 records covering all 147 skills.
+2. **Match free text.** Five strategies turn a description into skill and level pairs: a keyword baseline, vector retrieval with reranking, a language model with no retrieval, a single agent that searches the corpus, and a crew of three agents.
+3. **Score the matchers.** Every strategy runs on the same 30 European ICT role profiles, each mapped to SFIA by experts.
 
-## Replication quickstart (from checked-in data)
+## What the research found
 
-This path is for reproducing matcher behavior/evals without re-crawling SFIA.
+- **Finding skills and judging levels are different problems.** Vector retrieval had the highest skill score (F1 0.232) and the worst level accuracy, matching the expert level 18% of the time.
+- **Levels need an explicit decision.** The single agent matched the expert level most often, at 53%. Strategies that choose a level directly had lower level error than picking the most similar text.
+- **More agents did not help.** The three-agent crew took about twice as long as the single agent, with no gain in skill F1 and worse level accuracy.
 
-### Prerequisites
+The task remains hard, and these results are a baseline. The benchmark has 30 short role summaries, each strategy was scored in a single run, and the skill F1 gap between vector retrieval and the agents is within run-to-run variation. The role profiles also predate SFIA 9, which caps recall at 0.69 for every strategy. The [paper](https://arxiv.org/abs/2609.35806) covers the full results and limitations.
 
-- Python 3.12+
-- [uv](https://docs.astral.sh/uv/)
-- Docker (for local Qdrant used by `embedding-matcher` and both RAG matchers)
-- Cloudflare credentials in component `.env` files for LLM/embedding calls:
-  `CF_ACCOUNT_ID`, `CF_API_EMAIL`, `CF_API_KEY` (and optional `CF_GATEWAY_ID`)
+## Paper and talk
 
-### 1) Run local baselines manually
+"From Lexical Baselines to Agentic Retrieval-Augmented Generation: Structured Skill and Responsibility-Level Extraction with the SFIA Framework", by Ranuga Disansa, U. S. Samarasinghe and Lasith Gunawardena.
 
-From repo root:
+Presented at the 8th IEEE International Conference on Advancements in Computing (ICAC 2026), where it received the Overall Industry Best Paper Award.
 
-```bash
-make vector-db
-make ingest
-make search TEXT="builds and tests python services"
-make llm-match TEXT="leads solution architecture for complex enterprise systems"
-```
+- Paper: [arXiv](https://arxiv.org/abs/2609.35806) or [conference PDF](paper/main.pdf)
+- Slides: [PDF](talk/deck/ICAC2026_564.pdf), [PowerPoint](talk/deck/ICAC2026_564.pptx) or [Google Slides](https://docs.google.com/presentation/d/1fzuI0UVKw96mOoGm0wMpKHZ4F9lHo6ci/edit?usp=sharing)
 
-### 2) Re-run eval harness
+## Explore further
 
-```bash
-cd /home/runner/work/sfia-structured-skill-extraction/sfia-structured-skill-extraction/evals
-uv venv && uv pip install -e .
-uv run eval-keyword
-uv run eval-embedding
-uv run eval-llm
-uv run eval-agentic-rag
-uv run eval-multi-agent-rag
-uv run eval-compare
-```
+- **Try it:** paste a role description into the [live explorer](https://sfia.prdai.dev), or browse the SFIA 9 skill catalogue.
+- **Run it:** [Getting started](docs/getting-started.md) covers setup, the repository layout, reproducing the evaluation and rebuilding the corpus.
+- **Cite it:** citation metadata is in [`CITATION.cff`](CITATION.cff).
 
-Outputs are written to `evals/results.json` (and model/config sweeps log to
-`evals/experiments.json`).
-
-## End-to-end data rebuild workflow (crawl -> extract -> match)
-
-Use this if you need to regenerate the underlying SFIA corpus, not just rerun
-matchers on the existing checked-in files.
-
-1. **Crawl SFIA pages** (`crawler/`) and produce raw dataset JSON.
-2. **Extract skill-level records** (`structured-extraction/`) from crawl output.
-3. **Refresh shared matcher corpus** by copying:
-   - `structured-extraction/output/skill-level-records.json` ->
-     `data/sfia-skill-level-records.json`
-4. **Re-ingest vectors + rerun matchers/evals** using the quickstart commands
-   above.
-
-See component READMEs for full per-module setup details:
-`crawler/README.md`, `structured-extraction/README.md`, `embedding-matcher/README.md`,
-`llm-matcher/README.md`, `agentic-rag-matcher/README.md`, `multi-agent-rag-matcher/README.md`,
-and `evals/README.md`.
+Licensed under [Apache 2.0](LICENSE).
